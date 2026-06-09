@@ -114,7 +114,7 @@ export default function Home() {
                         >
                           <div className="flex items-center gap-4 flex-1 pr-2">
                             <span className={activeCategory === cat.id ? 'text-white' : 'text-slate-400 group-hover:text-[#0073BB]'}>
-                              {cat.icon && React.cloneElement(cat.icon as React.ReactElement, { size: 18 })}
+                              {cat.icon && React.cloneElement(cat.icon as React.ReactElement<{ size?: number }>, { size: 18 })}
                             </span>
                             <span className="truncate">{cat.id}</span>
                           </div>

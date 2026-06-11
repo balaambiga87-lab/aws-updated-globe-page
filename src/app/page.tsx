@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import GlobeScene from '@/components/Globe/GlobeScene';
 import { awsRegionsData, AWSRegionData } from '@/data/regionsData';
+import IntelligenceDashboard from '@/components/Intelligence/IntelligenceDashboard';
 
 interface SidebarCategory {
   id: string;
@@ -236,81 +237,23 @@ export default function Home() {
           </motion.section>
         ) : (
           /* SECTION 2: INTELLIGENCE HUB (DETAILS VIEW) */
-          <motion.section
+          <motion.div
             key="intelligence-hub"
             initial={{ opacity: 0, y: 50 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -50 }}
-            className="h-screen w-full bg-[#F8F9FA] relative z-50 flex flex-col"
+            transition={{ duration: 0.6, ease: [0.4, 0, 0.2, 1] }}
+            className="w-full min-h-screen bg-[#E8E8EC] z-50 flex flex-col"
           >
-            <nav className="w-full h-32 px-12 flex items-center justify-between border-b border-slate-100 bg-white/50 backdrop-blur-3xl fixed top-0 left-0 z-[60]">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-[#1A1C1E] rounded-xl flex items-center justify-center text-white shadow-lg text-xl">
-                  {selectedRegion?.flag}
-                </div>
-                <div>
-                  <h2 className="text-[22px] font-black tracking-tighter text-[#1A1C1E] leading-none">{selectedRegion?.name}</h2>
-                  <p className="text-[9px] font-bold text-[#94A3B8] uppercase tracking-[0.4em] mt-1.5">AWS Region Overview</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-10">
-                <button
-                  onClick={() => {
-                    window.history.back();
-                  }}
-                  className="px-8 py-3.5 bg-[#0073BB] text-white rounded-2xl text-[11px] font-black uppercase tracking-widest flex items-center gap-3 shadow-xl shadow-blue-100 hover:bg-[#1A1C1E] transition-all"
-                >
-                  <ChevronLeft size={14} /> Back to Global Explorer
-                </button>
-              </div>
-            </nav>
-
-            <div className="pt-32 pb-10 px-12 w-full flex flex-col items-center justify-center flex-grow overflow-hidden">
-              <div className="max-w-[1400px] w-full flex flex-col items-center">
-                {selectedRegion && (
-                  <div className="w-full flex flex-col items-center">
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.9 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      className="flex flex-col items-center text-center mb-12"
-                    >
-                      <div className="w-20 h-20 bg-white rounded-[2rem] flex items-center justify-center mb-6 shadow-xl border border-slate-100 text-3xl">
-                        {selectedRegion.flag}
-                      </div>
-                      <h2 className="text-6xl font-black tracking-tighter mb-3 text-[#1A1C1E]">{selectedRegion.name}</h2>
-                      <p className="text-[11px] font-black text-[#94A3B8] uppercase tracking-[0.55em]">Regional Operations & Capability Spec</p>
-                    </motion.div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-8 w-full max-w-[1300px]">
-                      <FeatureCard
-                        icon={<Server size={28} />}
-                        title="Infrastructure Presence"
-                        content={selectedRegion.infrastructure}
-                        gradient="bg-gradient-to-br from-[#E6F2FA] to-[#FDF4E3]"
-                        delay={0.1}
-                      />
-                      <FeatureCard
-                        icon={<Cloud size={28} />}
-                        title="Services Delivered"
-                        items={selectedRegion.services}
-                        gradient="bg-gradient-to-br from-[#E6F2FA] to-[#E7F6EC]"
-                        delay={0.2}
-                      />
-                      <FeatureCard
-                        icon={<Trophy size={28} />}
-                        title="Key Benefits"
-                        items={selectedRegion.benefits}
-                        isChecklist
-                        gradient="bg-gradient-to-br from-[#E6F2FA] to-[#EDEEF0]"
-                        delay={0.3}
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </motion.section>
+            {selectedRegion && (
+              <IntelligenceDashboard 
+                region={selectedRegion} 
+                onBack={() => {
+                  window.history.back();
+                }} 
+              />
+            )}
+          </motion.div>
         )}
       </AnimatePresence>
 

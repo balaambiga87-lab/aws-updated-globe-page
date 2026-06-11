@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, PerspectiveCamera, ContactShadows } from '@react-three/drei';
 import Globe from './Globe';
@@ -15,6 +15,24 @@ interface GlobeSceneProps {
 export default function GlobeScene({ regions, onSelectRegion, selectedRegion }: GlobeSceneProps) {
   const [hoveredRegion, setHoveredRegion] = useState<string | null>(null);
   const controlsRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (selectedRegion && controlsRef.current) {
+      const camera = controlsRef.current.object;
+      const target = controlsRef.current.target;
+      // Default position of camera is [0, 0, 6.5] and target is [0, 0, 0]
+      const hasMoved = Math.abs(camera.position.x) > 0.05 ||
+                       Math.abs(camera.position.y) > 0.05 ||
+                       Math.abs(camera.position.z - 6.5) > 0.05 ||
+                       Math.abs(target.x) > 0.05 ||
+                       Math.abs(target.y) > 0.05 ||
+                       Math.abs(target.z) > 0.05;
+      
+      if (hasMoved) {
+        controlsRef.current.reset();
+      }
+    }
+  }, [selectedRegion]);
 
   return (
     <div className="w-full h-full relative cursor-grab active:cursor-grabbing">

@@ -14,28 +14,25 @@ interface GlobeProps {
   setHoveredRegion: (id: string | null) => void;
 }
 
+let cachedTexture: THREE.Texture | null = null;
+
 export default function Globe({ regions, onSelectRegion, selectedRegion, setHoveredRegion }: GlobeProps) {
-  const [texture, setTexture] = useState<THREE.Texture | null>(null);
+  const [texture, setTexture] = useState<THREE.Texture | null>(cachedTexture);
   const globeGroupRef = useRef<THREE.Group>(null);
   const lastLoggedRegionIdRef = useRef<string | null>(null);
   const loggedFinalRef = useRef<boolean>(false);
   const isLockedRef = useRef<boolean>(false);
   const prevSelectedRegionIdRef = useRef<string | null>(null);
   const idleLogCounterRef = useRef<number>(0);
+  const targetRotationRef = useRef<{ x: number, y: number } | null>(null);
 
   useEffect(() => {
-    if (globeGroupRef.current) {
-      globeGroupRef.current.rotation.order = 'YXZ';
-      // Default orientation: show Americas (approx -100° lng) facing camera
-      globeGroupRef.current.rotation.y = (100 - 180) * (Math.PI / 180); // ≈ -1.396 rad
-    }
-  }, []);
-
-  useEffect(() => {
+    if (cachedTexture) return;
     const loader = new THREE.TextureLoader();
     loader.load('/textures/world-map.png', (tex) => {
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.minFilter = THREE.LinearFilter;
+      cachedTexture = tex;
       setTexture(tex);
     });
   }, []);
@@ -61,11 +58,12 @@ export default function Globe({ regions, onSelectRegion, selectedRegion, setHove
   useFrame((state, delta) => {
     if (globeGroupRef.current) {
       if (selectedRegion) {
-        // Reset locking state when a new region is selected
+        // Reset locking state and calculate static target rotation once when a new region is selected
         if (prevSelectedRegionIdRef.current !== selectedRegion.id) {
           prevSelectedRegionIdRef.current = selectedRegion.id;
           isLockedRef.current = false;
           loggedFinalRef.current = false;
+          targetRotationRef.current = getTargetRotation(selectedRegion.lat, selectedRegion.lng);
         }
 
         // Lock globe position completely if target rotation was already reached
@@ -73,7 +71,8 @@ export default function Globe({ regions, onSelectRegion, selectedRegion, setHove
           return;
         }
 
-        const target = getTargetRotation(selectedRegion.lat, selectedRegion.lng);
+        const target = targetRotationRef.current;
+        if (!target) return;
 
         // Shortest-path X rotation
         let diffX = target.x - globeGroupRef.current.rotation.x;
@@ -150,7 +149,7 @@ export default function Globe({ regions, onSelectRegion, selectedRegion, setHove
   });
 
   return (
-    <group ref={globeGroupRef} scale={1.5}>
+    <group ref={globeGroupRef} scale={1.5} rotation={new THREE.Euler(0, -1.3962634, 0, 'YXZ')}>
       {/* Ocean Base Sphere — renders first */}
       <Sphere args={[0.995, 64, 64]} renderOrder={0}>
         <meshBasicMaterial

@@ -36,6 +36,11 @@ export default function Home() {
   const [searchQuery, setSearchQuery] = useState('');
 
   React.useEffect(() => {
+    // Clear any stale details state from browser history on load/refresh
+    if (typeof window !== 'undefined' && window.history) {
+      window.history.replaceState({ view: 'globe' }, '');
+    }
+
     const handlePopState = (event: PopStateEvent) => {
       const state = event.state;
       if (!state || state.view !== 'details') {

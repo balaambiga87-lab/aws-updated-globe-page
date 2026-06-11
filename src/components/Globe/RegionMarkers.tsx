@@ -2,133 +2,121 @@
 
 import React, { useState } from 'react';
 import { Html } from '@react-three/drei';
-import { motion } from 'framer-motion';
-import { Zap } from 'lucide-react';
-
-interface MarkerData {
-  id: string;
-  name: string;
-  lat: number;
-  lng: number;
-}
+import { motion, AnimatePresence } from 'framer-motion';
+import * as THREE from 'three';
+import { AWSRegionData } from '@/data/regionsData';
 
 interface RegionMarkersProps {
-  regions: MarkerData[];
-  onSelect: (item: any) => void;
+  regions: AWSRegionData[];
+  onSelect: (item: AWSRegionData) => void;
   onHover: (id: string | null) => void;
+  selectedId?: string | null;
 }
 
-export default function RegionMarkers({ regions, onSelect, onHover }: RegionMarkersProps) {
-  const radius = 1.05; 
+function latLngToXYZ(lat: number, lng: number, r: number): [number, number, number] {
+  const phi = (90 - lat) * (Math.PI / 180);
+  const theta = (lng + 180) * (Math.PI / 180);
+  const x = -(r * Math.sin(phi) * Math.cos(theta));
+  const y = r * Math.cos(phi);
+  const z = r * Math.sin(phi) * Math.sin(theta);
+  return [x, y, z];
+}
 
-  const getPosition = (lat: number, lng: number): [number, number, number] => {
-    const phi = (90 - lat) * (Math.PI / 180);
-    const theta = (lng + 180) * (Math.PI / 180);
-
-    const x = -(radius * Math.sin(phi) * Math.cos(theta));
-    const z = radius * Math.sin(phi) * Math.sin(theta);
-    const y = radius * Math.cos(phi);
-
-    return [x, y, z];
-  };
-
+export default function RegionMarkers({ regions, onSelect, onHover, selectedId }: RegionMarkersProps) {
+  const hasSelection = !!selectedId;
   return (
     <group>
-      {regions.map((item) => {
-        const position = getPosition(item.lat, item.lng);
-        return (
-          <Marker 
-            key={item.id} 
-            item={item} 
-            position={position} 
-            onSelect={onSelect}
-            onHover={onHover}
-          />
-        );
-      })}
+      {regions.map((item) => (
+        <Dot
+          key={item.id}
+          item={item}
+          position={latLngToXYZ(item.lat, item.lng, 1.02)}
+          labelPosition={latLngToXYZ(item.lat, item.lng, 1.15)}
+          onSelect={onSelect}
+          onHover={onHover}
+          isSelected={selectedId === item.id}
+          isDimmed={hasSelection && selectedId !== item.id}
+        />
+      ))}
     </group>
   );
 }
 
-function Marker({ 
-  item, 
-  position, 
-  onSelect,
-  onHover 
-}: { 
-  item: any; 
-  position: [number, number, number]; 
-  onSelect: (item: any) => void;
+function Dot({
+  item, position, labelPosition,
+  onSelect, onHover, isSelected, isDimmed,
+}: {
+  item: AWSRegionData;
+  position: [number, number, number];
+  labelPosition: [number, number, number];
+  onSelect: (item: AWSRegionData) => void;
   onHover: (id: string | null) => void;
+  isSelected: boolean;
+  isDimmed: boolean;
 }) {
   const [hovered, setHovered] = useState(false);
 
+  const color = isSelected ? '#FF9900' : (hovered ? '#FF7F00' : '#E65100');
+  const opacity = isDimmed ? 0.35 : 1.0;
+  const radius = isSelected ? 0.022 : (hovered ? 0.018 : 0.015);
+
   return (
-    <group position={position}>
-      {/* PRECISION HIT AREA - Standardized for effortless but precise selection */}
-      <mesh 
-        onClick={(e) => {
-          e.stopPropagation();
-          onSelect(item);
-        }}
-        onPointerOver={(e) => {
-          e.stopPropagation();
-          setHovered(true);
-          onHover(item.id);
-          document.body.style.cursor = 'pointer';
-        }}
-        onPointerOut={(e) => {
-          e.stopPropagation();
-          setHovered(false);
-          onHover(null);
-          document.body.style.cursor = 'auto';
-        }}
+    <group>
+      {/* Invisible hitbox for easy clicking */}
+      <mesh
+        position={position}
+        renderOrder={4}
+        onClick={(e) => { e.stopPropagation(); onSelect(item); }}
+        onPointerOver={(e) => { e.stopPropagation(); setHovered(true); onHover(item.id); document.body.style.cursor = 'pointer'; }}
+        onPointerOut={(e) => { e.stopPropagation(); setHovered(false); onHover(null); document.body.style.cursor = 'auto'; }}
       >
-        <sphereGeometry args={[0.08, 24, 24]} />
+        <sphereGeometry args={[0.065, 10, 10]} />
         <meshBasicMaterial transparent opacity={0} />
       </mesh>
 
-      {/* VISUAL CORE - Reverted to original professional size */}
-      <mesh raycast={() => null}>
-        <sphereGeometry args={[0.03, 24, 24]} />
-        <meshStandardMaterial 
-          color="#003366" 
-          emissive="#0073BB" 
-          emissiveIntensity={hovered ? 30 : 10} 
-          metalness={1}
-          roughness={0}
+      {/* Static dot — depth-tested against the globe so back-face dots are hidden */}
+      <mesh position={position} raycast={() => null as any} renderOrder={3}>
+        <sphereGeometry args={[radius, 16, 16]} />
+        <meshBasicMaterial
+          color={color}
+          transparent={isDimmed}
+          opacity={opacity}
         />
       </mesh>
 
-      {/* Pulse Effect */}
-      <mesh scale={hovered ? 3.0 : 2.2} raycast={() => null}>
-        <sphereGeometry args={[0.035, 24, 24]} />
-        <meshBasicMaterial 
-          color="#0073BB" 
-          transparent 
-          opacity={hovered ? 0.6 : 0.2} 
-        />
-      </mesh>
-
-      {hovered && (
-        <Html 
-          distanceFactor={10} 
-          position={[0, 0.4, 0]} 
-          pointerEvents="none"
-          center
-        >
-          <motion.div 
+      {/* Hover label */}
+      {hovered && !isSelected && (
+        <Html position={labelPosition} pointerEvents="none" center>
+          <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.1 }}
-            className="px-5 py-2.5 bg-[#0073BB] text-white rounded-2xl shadow-[0_15px_40px_rgba(0,115,187,0.2)] pointer-events-none flex items-center gap-3 border-2 border-white whitespace-nowrap z-50 transform"
-            style={{ pointerEvents: 'none' }}
+            style={{ fontSize: '10px' }}
+            className="px-3 py-1.5 bg-white/95 backdrop-blur-md text-[#1A1C1E] rounded-xl shadow-[0_10px_30px_rgba(0,115,187,0.15)] border border-slate-100 whitespace-nowrap flex items-center gap-2"
           >
-            <div className="w-2 h-2 rounded-full bg-white animate-pulse" />
-            <span className="text-[13px] font-black uppercase tracking-widest">{item.name}</span>
+            <span className="text-base">{item.flag}</span>
+            <span className="font-black tracking-tight text-slate-800 uppercase">{item.name}</span>
           </motion.div>
         </Html>
       )}
+
+      {/* Selected label */}
+      <AnimatePresence>
+        {isSelected && (
+          <Html position={labelPosition} pointerEvents="none" center>
+            <motion.div
+              initial={{ opacity: 0, scale: 0.8, y: 5 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.8, y: 5 }}
+              transition={{ duration: 0.2 }}
+              style={{ fontSize: '10px' }}
+              className="px-3 py-1.5 bg-[#0073BB] text-white rounded-xl shadow-[0_10px_30px_rgba(0,163,255,0.3)] border border-[#00A3FF]/30 whitespace-nowrap font-black uppercase tracking-wider flex items-center gap-2"
+            >
+              <span className="text-base">{item.flag}</span>
+              <span className="font-extrabold">{item.name}</span>
+            </motion.div>
+          </Html>
+        )}
+      </AnimatePresence>
     </group>
   );
 }

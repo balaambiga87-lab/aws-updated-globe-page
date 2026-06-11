@@ -3,54 +3,91 @@
 import React, { useState, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Cloud, Zap, Stars, Box, Info, Shield,
-  LayoutGrid, Rocket, Trophy, Lightbulb,
-  ChevronRight, ArrowDown, ExternalLink,
-  Target, GraduationCap, Flame, Sparkles, Globe,
-  Search, Cpu, Database, Network, Lock, BarChart, Server, Layers, MessageSquare, Terminal, Grid2x2
+  Cloud, Shield, ChevronRight, ArrowDown, Sparkles, Globe,
+  Search, Server, Trophy, LayoutGrid, CheckCircle2, ChevronLeft
 } from 'lucide-react';
 import GlobeScene from '@/components/Globe/GlobeScene';
-import { topAwsServices, AWSService } from '@/data/services';
+import { awsRegionsData, AWSRegionData } from '@/data/regionsData';
 
-const CATEGORIES = [
-  { id: 'Compute', icon: <Cpu />, color: '#FF9900' },
-  { id: 'Storage', icon: <Box />, color: '#00A3FF' },
-  { id: 'Database', icon: <Database />, color: '#9ac81bff' },
-  { id: 'Networking', icon: <Network />, color: '#79B03E' },
-  { id: 'Security', icon: <Lock />, color: '#BD0816' },
-  { id: 'Analytics', icon: <BarChart />, color: '#257ACF' },
-  { id: 'AI/ML', icon: <Stars />, color: '#9D50BB' },
-  { id: 'Containers', icon: <Layers />, color: '#0073BB' },
-  { id: 'DevOps', icon: <Terminal />, color: '#4B5563' },
-  { id: 'Messaging', icon: <MessageSquare />, color: '#D05C00' },
+interface SidebarCategory {
+  id: string;
+  name: string;
+  flag: string;
+  regionIds: string[];
+}
+
+const sidebarCategories: SidebarCategory[] = [
+  { id: "north-america", name: "US North America", flag: "🇺🇸", regionIds: ["us-east-1", "us-west-2"] },
+  { id: "europe", name: "Europe", flag: "🇪🇺", regionIds: ["eu-west-1", "eu-central-1"] },
+  { id: "india", name: "India", flag: "🇮🇳", regionIds: ["ap-south-1", "ap-south-2"] },
+  { id: "singapore", name: "Asia Pacific", flag: "🇸🇬", regionIds: ["ap-southeast-1"] },
+  { id: "japan", name: "Japan", flag: "🇯🇵", regionIds: ["ap-northeast-1"] },
+  { id: "korea", name: "Korea", flag: "🇰🇷", regionIds: ["ap-northeast-2"] },
+  { id: "middle-east", name: "Middle East", flag: "🇦🇪", regionIds: ["me-central-1"] },
+  { id: "africa", name: "Africa", flag: "🇿🇦", regionIds: ["af-south-1"] },
+  { id: "south-america", name: "South America", flag: "🇧🇷", regionIds: ["sa-east-1"] },
+  { id: "australia", name: "Australia", flag: "🇦🇺", regionIds: ["ap-southeast-2"] },
 ];
 
 export default function Home() {
-  const [selectedService, setSelectedService] = useState<AWSService | null>(null);
+  const [selectedRegion, setSelectedRegion] = useState<AWSRegionData | null>(null);
+  const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
   const [showIntelligence, setShowIntelligence] = useState(false);
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const filteredServices = useMemo(() => {
-    return topAwsServices.filter(s => {
-      const matchesCategory = activeCategory ? s.category === activeCategory : true;
-      const matchesSearch = s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        s.category.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchesCategory && matchesSearch;
-    });
-  }, [activeCategory, searchQuery]);
+  React.useEffect(() => {
+    const handlePopState = (event: PopStateEvent) => {
+      const state = event.state;
+      if (!state || state.view !== 'details') {
+        setShowIntelligence(false);
+        setSelectedRegion(null);
+        setExpandedCategory(null);
+      } else if (state.view === 'details') {
+        setShowIntelligence(true);
+        if (state.regionId) {
+          const region = awsRegionsData.find(r => r.id === state.regionId);
+          if (region) {
+            setSelectedRegion(region);
+            setExpandedCategory(region.categoryId);
+          }
+        }
+      }
+    };
 
-  const handleServiceSelect = (service: AWSService) => {
-    setSelectedService(service);
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, []);
+
+  // Only show markers for regions listed in sidebar (geographically accurate placement)
+  const visibleRegionIds = useMemo(() =>
+    new Set(sidebarCategories.flatMap(cat => cat.regionIds))
+  , []);
+
+  // Filter regions based on search query (name, services, or description)
+  const filteredRegions = useMemo(() => {
+    return awsRegionsData.filter(r => {
+      const matchesSearch = 
+        r.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        r.services.some(s => s.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        r.infrastructure.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchesSearch;
+    });
+  }, [searchQuery]);
+
+  const handleRegionSelect = (region: AWSRegionData) => {
+    setSelectedRegion(region);
+    setExpandedCategory(region.categoryId);
     setShowIntelligence(false);
   };
 
   return (
-    <main className="min-h-screen bg-[#F8F9FA] text-[#1A1C1E] flex flex-col font-jakarta relative overflow-hidden font-jakarta">
-
+    <main className="min-h-screen bg-[#F8F9FA] text-[#1A1C1E] flex flex-col font-jakarta relative overflow-hidden">
+      
       <AnimatePresence mode="wait">
         {!showIntelligence ? (
-          /* SECTION 1: CENTERED EXPLORER HUB (REVERTED) */
+          /* SECTION 1: CENTERED EXPLORER HUB */
           <motion.section
             key="globe-view"
             initial={{ opacity: 0 }}
@@ -60,66 +97,98 @@ export default function Home() {
             className="h-screen w-full relative overflow-hidden flex flex-col bg-[#F8F9FA]"
           >
             {/* Background Gradient */}
-            <div className="absolute inset-0 z-0">
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_10%,rgba(0,115,187,0.03)_0%,transparent_50%)]" />
+            <div className="absolute inset-0 z-0 pointer-events-none">
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_10%,rgba(190,227,237,0.15)_0%,transparent_60%)]" />
             </div>
 
-            {/* Standard Top Header */}
+            {/* Top Header */}
             <header className="absolute top-0 left-0 right-0 z-50 p-10 flex items-center justify-between pointer-events-none">
               <div className="flex items-center gap-4 pointer-events-auto">
-                <div className="w-14 h-14 bg-white rounded-2xl flex items-center justify-center text-[#1A1C1E] shadow-xl border border-slate-100">
-                  <Cloud size={32} />
+                <div className="w-14 h-14 bg-white rounded-2xl flex items-center justify-center text-[#1A1C1E] shadow-xl border border-slate-100/80">
+                  <Cloud size={30} className="text-[#0073BB]" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h1 className="text-[32px] font-black tracking-tighter leading-none text-[#1A1C1E]">AWS Intelligence</h1>
-                    <Shield size={22} className="text-[#0073BB]" />
+                    <h1 className="text-[32px] font-black tracking-tighter leading-none text-[#1A1C1E]">AWS Region Intelligence</h1>
+                    <Shield size={20} className="text-[#0073BB]" />
                   </div>
-                  <p className="text-[12px] font-bold text-[#94A3B8] uppercase tracking-[0.55em] mt-3">Student Builders Group • Global Network</p>
+                  <p className="text-[10px] font-black text-[#94A3B8] uppercase tracking-[0.55em] mt-3">Student Builders Group • Global Presence Mesh</p>
                 </div>
               </div>
             </header>
 
-            <div className="flex-grow flex relative z-10 pt-32 pb-10 px-10 gap-10 h-full">
+            <div className="flex-grow flex relative z-10 pt-32 pb-10 px-10 gap-8 h-full">
 
-              {/* LEFT SIDEBAR: CATEGORY NAVIGATION */}
+              {/* LEFT SIDEBAR: REGION NAVIGATION */}
               <motion.aside
                 initial={{ x: -50, opacity: 0 }}
                 animate={{ x: 0, opacity: 1 }}
                 className="w-80 flex flex-col gap-4 z-20"
               >
                 <div className="bg-white/70 backdrop-blur-xl border border-slate-100 rounded-[2.5rem] p-8 h-full flex flex-col shadow-sm">
-                  <div className="mb-10">
-                    <h3 className="text-[11px] font-black text-[#94A3B8] uppercase tracking-[0.4em] mb-3">Intelligence Domains</h3>
-                    <p className="text-[13px] font-bold text-slate-500 leading-tight">Select a domain to begin deep exploration.</p>
+                  <div className="mb-6">
+                    <h3 className="text-[11px] font-black text-[#94A3B8] uppercase tracking-[0.4em] mb-3">Global Regions</h3>
+                    <p className="text-[13px] font-bold text-slate-500 leading-tight">Select an AWS Region node to begin exploration.</p>
                   </div>
 
-                  <div className="flex flex-col gap-2 flex-grow overflow-y-auto no-scrollbar pb-10">
-                    <button
-                      onClick={() => setActiveCategory(null)}
-                      className={`w-full p-4 rounded-2xl flex items-center justify-between transition-all text-sm font-black uppercase tracking-widest ${activeCategory === null ? 'bg-[#1A1C1E] text-white shadow-xl' : 'hover:bg-slate-50 text-slate-500'}`}
-                    >
-                      <div className="flex items-center gap-4">
-                        <Grid2x2 size={18} /> All Domains
-                      </div>
-                      <span className={`text-[11px] font-black ${activeCategory === null ? 'text-white/80' : 'text-slate-500 group-hover:text-[#1A1C1E]'}`}>{topAwsServices.length}</span>
-                    </button>
-                    {CATEGORIES.map((cat) => {
-                      const count = topAwsServices.filter(s => s.category === cat.id).length;
+                  <div className="flex flex-col gap-2 flex-grow overflow-y-auto premium-scrollbar pb-10">
+                    {sidebarCategories.map((cat) => {
+                      const isExpanded = expandedCategory === cat.id;
+                      const hasActiveChild = cat.regionIds.includes(selectedRegion?.id || '');
+
                       return (
-                        <button
-                          key={cat.id}
-                          onClick={() => setActiveCategory(cat.id)}
-                          className={`w-full px-6 py-4 rounded-2xl flex items-center justify-between transition-all text-sm font-black uppercase tracking-widest group ${activeCategory === cat.id ? 'bg-[#0073BB] text-white shadow-xl' : 'hover:bg-slate-50 text-slate-500'}`}
-                        >
-                          <div className="flex items-center gap-4 flex-1 pr-2">
-                            <span className={activeCategory === cat.id ? 'text-white' : 'text-slate-400 group-hover:text-[#0073BB]'}>
-                              {cat.icon && React.cloneElement(cat.icon as React.ReactElement<{ size?: number }>, { size: 18 })}
-                            </span>
-                            <span className="truncate">{cat.id}</span>
-                          </div>
-                          <span className={`text-[11px] font-black flex-shrink-0 ${activeCategory === cat.id ? 'text-white/80' : 'text-slate-500 group-hover:text-[#1A1C1E]'}`}>{count}</span>
-                        </button>
+                        <div key={cat.id} className="flex flex-col gap-1">
+                          <button
+                            onClick={() => {
+                              const nextExpanded = isExpanded ? null : cat.id;
+                              setExpandedCategory(nextExpanded);
+                              if (nextExpanded) {
+                                // Select first region of this category if switching to it
+                                const firstRegion = awsRegionsData.find(r => r.id === cat.regionIds[0]);
+                                if (firstRegion) {
+                                  handleRegionSelect(firstRegion);
+                                }
+                              }
+                            }}
+                            className={`w-full px-5 py-4 rounded-2xl flex items-center justify-between transition-all text-xs font-black uppercase tracking-wider text-left group ${hasActiveChild ? 'bg-[#1A1C1E] text-white shadow-md' : 'hover:bg-slate-100/50 text-slate-600'}`}
+                          >
+                            <div className="flex items-center gap-3 truncate">
+                              <span className="text-base flex-shrink-0">{cat.flag}</span>
+                              <span className="truncate">{cat.name}</span>
+                            </div>
+                            <ChevronRight size={12} className={`flex-shrink-0 transition-transform ${isExpanded ? 'rotate-90 text-current' : 'text-slate-400 group-hover:translate-x-1'}`} />
+                          </button>
+
+                          {/* Render sub-regions if expanded */}
+                          <AnimatePresence initial={false}>
+                            {isExpanded && (
+                              <motion.div
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: 'auto', opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                                transition={{ duration: 0.2 }}
+                                className="pl-6 flex flex-col gap-1 overflow-hidden"
+                              >
+                                {cat.regionIds.map((rId) => {
+                                  const r = awsRegionsData.find(region => region.id === rId);
+                                  if (!r) return null;
+                                  const isSubSelected = selectedRegion?.id === r.id;
+
+                                  return (
+                                    <button
+                                      key={r.id}
+                                      onClick={() => handleRegionSelect(r)}
+                                      className={`w-full px-4 py-2.5 rounded-xl text-[11px] font-bold tracking-tight text-left transition-all flex items-center justify-between ${isSubSelected ? 'bg-[#0073BB]/10 text-[#0073BB] font-black' : 'text-slate-500 hover:bg-slate-50'}`}
+                                    >
+                                      <span>{r.name}</span>
+                                      {isSubSelected && <div className="w-1.5 h-1.5 rounded-full bg-[#0073BB]" />}
+                                    </button>
+                                  );
+                                })}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
                       );
                     })}
                   </div>
@@ -129,68 +198,39 @@ export default function Home() {
               {/* CENTER: GLOBE ALIGNMENT */}
               <div className="flex-grow relative flex items-center justify-center">
                 <div className="w-[850px] h-[850px] relative pointer-events-auto">
-                  <GlobeScene services={filteredServices} onSelectService={handleServiceSelect} selectedService={selectedService} />
+                  <GlobeScene 
+                    regions={awsRegionsData.filter(r => visibleRegionIds.has(r.id))}
+                    onSelectRegion={handleRegionSelect} 
+                    selectedRegion={selectedRegion} 
+                  />
                 </div>
               </div>
-
-              {/* RIGHT SIDEBAR: SERVICE REGISTRY & SEARCH */}
-              <motion.aside
-                initial={{ x: 50, opacity: 0 }}
-                animate={{ x: 0, opacity: 1 }}
-                className="w-96 flex flex-col gap-6 z-20"
-              >
-                <div className="bg-white/70 backdrop-blur-xl border border-slate-100 rounded-[2.5rem] p-8 h-full flex flex-col shadow-sm overflow-hidden">
-                  <div className="relative mb-8">
-                    <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-                    <input
-                      type="text"
-                      placeholder="Search Intelligence..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full pl-14 pr-6 py-5 bg-[#F8F9FA] rounded-2xl text-[13px] font-bold text-[#1A1C1E] focus:outline-none focus:ring-2 focus:ring-[#0073BB]/20 transition-all border border-slate-100"
-                    />
-                  </div>
-
-                  <h3 className="text-[11px] font-black text-[#94A3B8] uppercase tracking-[0.4em] mb-6">Service Registry ({filteredServices.length})</h3>
-
-                  <div className="flex flex-col gap-3 flex-grow overflow-y-auto no-scrollbar pb-10">
-                    {filteredServices.map((s) => (
-                      <button
-                        key={s.id}
-                        onClick={() => handleServiceSelect(s)}
-                        className={`w-full p-5 rounded-2xl border flex flex-col gap-1 text-left transition-all group ${selectedService?.id === s.id ? 'bg-[#1A1C1E] border-[#1A1C1E] shadow-xl' : 'bg-white border-slate-50 hover:border-[#0073BB]/20 hover:shadow-md'}`}
-                      >
-                        <p className={`text-[15px] font-black tracking-tight ${selectedService?.id === s.id ? 'text-white' : 'text-[#1A1C1E]'}`}>{s.name}</p>
-                        <p className={`text-[10px] font-bold uppercase tracking-wider ${selectedService?.id === s.id ? 'text-slate-400' : 'text-[#0073BB]'}`}>{s.category}</p>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </motion.aside>
-
             </div>
 
-            {/* Matrix Status Bar (Restored) */}
+            {/* Bottom Status Bar */}
             <div className="absolute bottom-10 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
               <div className="px-12 py-5 bg-[#232F3E] rounded-full flex items-center gap-6 shadow-2xl pointer-events-auto">
-                <Sparkles size={20} className="text-[#FF9900]" />
-                <p className="text-[14px] font-black text-white/90 uppercase tracking-[0.2em] whitespace-nowrap">Matrix Intelligence Mesh Active</p>
+                <Sparkles size={18} className="text-[#FF9900]" />
+                <p className="text-[13px] font-black text-white/90 uppercase tracking-[0.2em] whitespace-nowrap">AWS Region Intelligence Mesh Active</p>
               </div>
             </div>
 
-            {/* SIDE MODAL (BRIEF) */}
+            {/* FLOATING BRIEF MODAL */}
             <AnimatePresence>
-              {selectedService && !showIntelligence && (
-                <ServiceBriefModal
-                  service={selectedService}
-                  onClose={() => setSelectedService(null)}
-                  onExplore={() => setShowIntelligence(true)}
+              {selectedRegion && !showIntelligence && (
+                <RegionBriefModal
+                  region={selectedRegion}
+                  onClose={() => setSelectedRegion(null)}
+                  onExplore={() => {
+                    window.history.pushState({ view: 'details', regionId: selectedRegion.id }, '');
+                    setShowIntelligence(true);
+                  }}
                 />
               )}
             </AnimatePresence>
           </motion.section>
         ) : (
-          /* SECTION 2: INTELLIGENCE HUB (MAINTAINED) */
+          /* SECTION 2: INTELLIGENCE HUB (DETAILS VIEW) */
           <motion.section
             key="intelligence-hub"
             initial={{ opacity: 0, y: 50 }}
@@ -200,66 +240,62 @@ export default function Home() {
           >
             <nav className="w-full h-32 px-12 flex items-center justify-between border-b border-slate-100 bg-white/50 backdrop-blur-3xl fixed top-0 left-0 z-[60]">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-[#1A1C1E] rounded-xl flex items-center justify-center text-white shadow-lg">
-                  <Shield size={24} />
+                <div className="w-12 h-12 bg-[#1A1C1E] rounded-xl flex items-center justify-center text-white shadow-lg text-xl">
+                  {selectedRegion?.flag}
                 </div>
                 <div>
-                  <h2 className="text-[22px] font-black tracking-tighter text-[#1A1C1E] leading-none">Intelligence Hub</h2>
-                  <p className="text-[9px] font-bold text-[#94A3B8] uppercase tracking-[0.4em] mt-1.5">AWS Student Builders</p>
+                  <h2 className="text-[22px] font-black tracking-tighter text-[#1A1C1E] leading-none">{selectedRegion?.name}</h2>
+                  <p className="text-[9px] font-bold text-[#94A3B8] uppercase tracking-[0.4em] mt-1.5">AWS Region Overview</p>
                 </div>
               </div>
 
               <div className="flex items-center gap-10">
-                <div className="flex items-center gap-6 text-[10px] font-black uppercase tracking-[0.2em] text-[#94A3B8]">
-                  <span className="text-[#1A1C1E] border-b-2 border-[#0073BB] pb-1 cursor-pointer">Live Specification</span>
-                </div>
                 <button
                   onClick={() => {
-                    setShowIntelligence(false);
-                    setSelectedService(null);
+                    window.history.back();
                   }}
                   className="px-8 py-3.5 bg-[#0073BB] text-white rounded-2xl text-[11px] font-black uppercase tracking-widest flex items-center gap-3 shadow-xl shadow-blue-100 hover:bg-[#1A1C1E] transition-all"
                 >
-                  <Globe size={14} /> Back to Global Explorer
+                  <ChevronLeft size={14} /> Back to Global Explorer
                 </button>
               </div>
             </nav>
 
             <div className="pt-32 pb-10 px-12 w-full flex flex-col items-center justify-center flex-grow overflow-hidden">
               <div className="max-w-[1400px] w-full flex flex-col items-center">
-                {selectedService && (
+                {selectedRegion && (
                   <div className="w-full flex flex-col items-center">
                     <motion.div
                       initial={{ opacity: 0, scale: 0.9 }}
                       animate={{ opacity: 1, scale: 1 }}
-                      className="flex flex-col items-center text-center mb-10"
+                      className="flex flex-col items-center text-center mb-12"
                     >
-                      <div className="w-20 h-20 bg-white rounded-[2rem] flex items-center justify-center mb-6 shadow-xl border border-slate-100">
-                        <Cloud size={40} className="text-[#0073BB]" />
+                      <div className="w-20 h-20 bg-white rounded-[2rem] flex items-center justify-center mb-6 shadow-xl border border-slate-100 text-3xl">
+                        {selectedRegion.flag}
                       </div>
-                      <h2 className="text-6xl font-black tracking-tighter mb-3 text-[#1A1C1E]">{selectedService.name}</h2>
-                      <p className="text-[11px] font-black text-[#94A3B8] uppercase tracking-[0.55em]">{selectedService.category} Specification Service Hub</p>
+                      <h2 className="text-6xl font-black tracking-tighter mb-3 text-[#1A1C1E]">{selectedRegion.name}</h2>
+                      <p className="text-[11px] font-black text-[#94A3B8] uppercase tracking-[0.55em]">Regional Operations & Capability Spec</p>
                     </motion.div>
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-8 w-full max-w-[1300px]">
                       <FeatureCard
-                        icon={<Lightbulb size={28} />}
-                        title={`Infrastructure Overview`}
-                        content={selectedService.description}
+                        icon={<Server size={28} />}
+                        title="Infrastructure Presence"
+                        content={selectedRegion.infrastructure}
                         gradient="bg-gradient-to-br from-[#E6F2FA] to-[#FDF4E3]"
                         delay={0.1}
                       />
                       <FeatureCard
-                        icon={<Rocket size={28} />}
-                        title="Functional Utility"
-                        items={selectedService.whyUseIt}
+                        icon={<Cloud size={28} />}
+                        title="Services Delivered"
+                        items={selectedRegion.services}
                         gradient="bg-gradient-to-br from-[#E6F2FA] to-[#E7F6EC]"
                         delay={0.2}
                       />
                       <FeatureCard
                         icon={<Trophy size={28} />}
-                        title="Standard Benefits"
-                        items={selectedService.benefits}
+                        title="Key Benefits"
+                        items={selectedRegion.benefits}
                         isChecklist
                         gradient="bg-gradient-to-br from-[#E6F2FA] to-[#EDEEF0]"
                         delay={0.3}
@@ -277,27 +313,27 @@ export default function Home() {
   );
 }
 
-function ServiceBriefModal({ service, onClose, onExplore }: { service: AWSService, onClose: () => void, onExplore: () => void }) {
+function RegionBriefModal({ region, onClose, onExplore }: { region: AWSRegionData, onClose: () => void, onExplore: () => void }) {
   return (
     <motion.div
       initial={{ scale: 0.9, opacity: 0, y: 20 }}
       animate={{ scale: 1, opacity: 1, y: 0 }}
       exit={{ scale: 0.9, opacity: 0, y: 20 }}
-      className="absolute bottom-24 right-10 z-[100] w-[450px] overflow-hidden rounded-[3.5rem] shadow-[0_60px_150px_-30px_rgba(0,0,0,0.12)] border border-white"
+      className="absolute bottom-24 right-10 z-[100] w-[420px] overflow-hidden rounded-[3.5rem] shadow-[0_60px_150px_-30px_rgba(0,0,0,0.12)] border border-white"
     >
-      <div className="p-12 bg-white/95 backdrop-blur-3xl h-full flex flex-col">
-        <div className="flex justify-between items-start mb-10">
-          <div className="w-16 h-16 bg-[#1A1C1E] rounded-2xl flex items-center justify-center text-white shadow-xl">
-            <Cloud size={32} />
+      <div className="p-10 bg-white/95 backdrop-blur-3xl h-full flex flex-col">
+        <div className="flex justify-between items-start mb-8">
+          <div className="w-14 h-14 bg-[#1A1C1E] rounded-2xl flex items-center justify-center text-white shadow-xl text-2xl">
+            {region.flag}
           </div>
-          <button onClick={onClose} className="w-12 h-12 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-all">✕</button>
+          <button onClick={onClose} className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-all">✕</button>
         </div>
 
-        <h3 className="text-4xl font-black mb-2 tracking-tighter text-[#1A1C1E]">{service.name}</h3>
-        <p className="text-sm font-bold text-[#0073BB] uppercase tracking-[0.3em] mb-8">{service.category} Node</p>
+        <h3 className="text-3xl font-black mb-2 tracking-tighter text-[#1A1C1E]">{region.name}</h3>
+        <p className="text-xs font-bold text-[#0073BB] uppercase tracking-[0.3em] mb-6">AWS Infrastructure Region</p>
 
-        <p className="text-lg text-slate-500 font-medium leading-relaxed mb-10">
-          Initialize deep discovery for {service.name} mesh capabilities and architectural standards.
+        <p className="text-[14px] text-slate-500 font-bold leading-relaxed mb-8">
+          {region.infrastructure}
         </p>
 
         <button
@@ -323,7 +359,7 @@ function FeatureCard({ icon, title, content, items, isChecklist, gradient, delay
       <h4 className="text-[20px] font-black mb-5 tracking-tight text-[#1A1C1E]">{title}</h4>
 
       {content && (
-        <p className="text-slate-600 text-[16px] font-medium leading-relaxed">{content}</p>
+        <p className="text-slate-600 text-[15px] font-semibold leading-relaxed">{content}</p>
       )}
 
       {items && (
@@ -331,7 +367,7 @@ function FeatureCard({ icon, title, content, items, isChecklist, gradient, delay
           {items.map((item: string, i: number) => (
             <div key={i} className="flex items-start gap-4">
               {isChecklist ? (
-                <div className="w-5 h-5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500 mt-1 flex-shrink-0 text-[9px]">✓</div>
+                <div className="w-5 h-5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500 mt-1 flex-shrink-0 text-[9px] font-bold">✓</div>
               ) : (
                 <div className="w-1.5 h-1.5 rounded-full bg-[#0073BB] mt-3 flex-shrink-0" />
               )}
@@ -343,3 +379,4 @@ function FeatureCard({ icon, title, content, items, isChecklist, gradient, delay
     </motion.div>
   );
 }
+

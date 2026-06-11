@@ -122,4 +122,22 @@ body {
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
+
+  .premium-scrollbar::-webkit-scrollbar {
+    width: 5px;
+  }
+  .premium-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .premium-scrollbar::-webkit-scrollbar-thumb {
+    background: #E2E8F0;
+    border-radius: 10px;
+  }
+  .premium-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: #CBD5E1;
+  }
+  .premium-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: #E2E8F0 transparent;
+  }
 }
